@@ -1,12 +1,12 @@
+# Pjono docs v0.0.4
 
-# Pjono docs v0.0.3
-
-## PjonoApp`(server=("127.0.0.1", 5500))`
+## PjonoApp`(name: str, server=("127.0.0.1", 5500))`
 Object for creating your web app
 ### **Attributes:**
 - host: `str`
 - pages: `dict`
 - server: `socket`.`socket`
+- name: `str`
 ### **Functions:**
 - register`(location: str, *variables)`
 
@@ -16,9 +16,7 @@ Object for creating your web app
     ```py
     @PjonoApp.register("/") # register the root location
     def index(request):
-        return Http_Response(headers={
-            "CONTENT": "<h1>Hello World!</h1>"
-        }) # return Http_Response object
+        return "<h1>Hello World!</h1>" # return html response
     ```
     - `ROOT`: `/`
     - `Server Error`: `ERROR`
@@ -76,7 +74,7 @@ Object for creating your web app
     
     the `variables` argument is for variable url.
     ```py
-    @PjonoApp.register("/user", id)
+    @PjonoApp.register("/user", "id")
     def user(request):
         if request["Variables"]["id"] in users:
             usr = users[request["Variables"]["id"]]
@@ -85,6 +83,19 @@ Object for creating your web app
         return f"<h1>{usr}</h1>"
     ```
     You can access the variable inside `request["Variables"]`
+
+    # **0.0.4 url variable:**
+    ### you can add variable to location by put `{[variable-name-here]}` to string:
+    ```py
+    @PjonoApp.register("/user/{id}")
+    def user(request, id):
+        if id in users:
+            return f"<h1>{users[id]['name']}</h1>"
+        else:
+            return f"<h1>user not found</h1>"
+    ```
+    The server will respond `404` to client if the client doesn't enter the `id` argument.
+    ****
 
 - add_file`(location: str, file: Http_File)`
 
@@ -111,15 +122,17 @@ Object for creating your web app
     For multiple path, use `tuple` which contain all the paths.
     **reload_files is only necessarry when you want to change the file content while the server run**
 
-- launch`(debug: bool=False, end_hotkey=["ctrl", "alt", "c"], sleep: float=0.2)`
+- launch`(debug: bool=False, sleep: float=0.2, debug_print: bool=False)`
 
-    This function is for starting the server. If `debug` true, it will show full traceback error at the page when the server having an error. `end_hotkey` is for which hotkey to end server. `sleep` is for how long the server should sleep after created a thread to handle client, recommend to set it default.
+    This function is for starting the server. If `debug` true, it will show full traceback error at the page when the server having an error. `sleep` is for how long the server should sleep after created a thread to handle client, recommend to set it default. `debug_print` is for printing the current thread process.
     ```py
     PjonoApp.launch(debug=True)
     ```
 
 ## Http_Response`(headers: dict={"Connection":"Closed","Content-Type":"text/html"}, content=None, HTTP: str = "HTTP/1.1", status_code=(200, "OK"))`
 This object will build the http response.
+
+**`Starting 0.0.3, Http_Response now have content argument. Instead of putting the content inside headers, you can use the content argument.`**
 ### **Attributes:**
 -  respond: `str`
 
@@ -141,17 +154,17 @@ It also support html tags
 
     contain raw html text
 
-## Http_File`(path: str, content_type: str, attachment: bool=False, filename: str=None)`
+## Http_File`(path: str, content_type: str, attachment: bool=False, filename: str=None, headers: dict={})`
 This class is for creating http response with file content. This can handle binary file too.
 ```py
-Http_File("shf-212.exe", "application/vnd.microsoft.portable-executable", attachment=True, filename="The_ball_kick_simulation")
+Http_File("shf-212.exe", "application/vnd.microsoft.portable-executable", attachment=True, filename="The_ball_kick_simulation.exe")
 ```
 **Attributes:**
 - content: str | bytes
         
     contain raw opened file content
 
-## Http_Redirect`(Location: str, status_code=(302, "Found"), **params)`
+## Http_Redirect`(Location: str, headers: dict={}, status_code=(302, "Found"), **params)`
 Class for redirecting client to specific location. Example: `/login`, `https://python.org`. The `params` argument is for url parameters. Example: `token=aio_102Opoo93_`: `/login?token=aio_102Opoo93_`. If `status_code` is higher or lower than 300, it will return `StatusCodeError` error
 ```py
 Http_Redirect("/search", query="Python")
@@ -162,7 +175,7 @@ Http_Redirect("/search", query="Python")
     The location
 
 ## Pjono.PARSE.parse_request`(http_request: str)`
-Function for parsing the http request, will return a dict. Example:
+Function for parsing a http request, will return a dict. Example:
 
 _request.txt:_
 ```
@@ -182,6 +195,13 @@ id=9920122
     "Method": "Get",
     "Page": "/index.html",
     "Http": "HTTP/1.1",
+    "Headers":{
+        "User-Agent": "Mozzila/4.0 (compat...",
+        "Host": "www.example.com",
+        "Accept-Language": "en-us",
+        "Accept-Encoding": "gzip, deflate",
+        "Connection": "Keep-Alive"
+    },
     "Form": {
         "id": "9920122"
     },
@@ -309,3 +329,86 @@ def index(request):
 - append`(_func: Callable, _object)`
 
     Append object. `_func` is for filtering Component: `lambda c: c.tag == "h1"`
+
+## Pjono.Cookie`(headers: dict={}, content=None, HTTP: str="HTTP/1.1", status_code=(200, "OK"), **cookies)`
+Cookie class for setting or getting client cookies.
+### **Attributes:**
+- cookies: `list`
+- respond: `str`
+### **Functions:**
+- `@staticmethod` get`(request: dict)`
+
+    Getting client cookies
+
+- `@staticmethod` set_attr`(**kwargs)`
+
+    Set cookie attribute
+    ```py
+    Cookie(token="1i2ure.we"+Cookie.set_attr(Secure=None, HttpOnly=None))
+    # token=1i2ure.we; Secure; HttpOnly
+    ```
+
+## Pjono.ClientEvent`(server: PjonoApp)`
+ClientEvent class for communicate with client.
+
+_Note: This is not a WebSocket. WebSocket will be on 0.0.5 version_
+
+ClientEvent also come with `signal.js`. To use the `signal.js`, put `<script src="/Pjono/signal.js">` inside the head tag **but make sure you create the `ClientEvent` object first**
+```py
+app = PjonoApp("My Server")
+client = ClientEvent(app) # ClientEvent will add signal.js to the server pages
+```
+### **Function:**
+- addEvent`(name: str)`
+
+    decorator function for adding new event or overwriting existed event.
+    ```py
+    @ClientEvent.addEvent("onclick")
+    def onclick(msg):
+        if msg == "Hello":
+            return "World"
+        return "?"
+    ```
+    `msg` is the message that client send.
+
+- getEvent`(request: dict)`
+
+    function for getting signal and event that client called. Will return None if there's no event happen.
+    ```py
+    @app.register("/")
+    def index(request):
+        signal, event = client.getEvent(request)
+        if signal and event == "onclick":
+            return signal
+        return HTML("index.html")
+    ```
+
+### **signal.js**
+You will need a knownledge about Javascript to use this module.
+
+**Class:**
+- PjEvent`()`
+
+    **Functions:**
+    - fireEvent`(name, message, action)`
+
+        `name`: the event name
+
+        `message`: message to be send to the server
+
+        `action`: the function to be execute if the client get a respond
+
+        `action` function will be execute with 2 argument. The response text and status code.
+
+        ```js
+        const Signal = PjEvent();
+        function calc(){
+            Signal.fireEvent("calc", document.getElementById("math").value, function(response, status){
+                var result = document.createElement("h2");
+                result.textContent = response;
+                document.getElementById("root").appendChild(result);
+            })
+        }
+        ```
+
+**If you think that this documention need more detail, have something missing, or Pjono having a bug, please create an issue on [Pjono Github Page](https://github.com/Xp-op/Pjono)**
